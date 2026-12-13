@@ -9,6 +9,19 @@ x-app: &app
     ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
     DEMO_PASSWORD_A: ${DEMO_PASSWORD_A:?Run python3 scripts/init_env.py}
     DEMO_PASSWORD_B: ${DEMO_PASSWORD_B:?Run python3 scripts/init_env.py}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+    GEO_MODE: ${GEO_MODE:-mock}
+    GEO_MOCK_A_DOWN: ${GEO_MOCK_A_DOWN:-false}
+    GEO_MOCK_B_DOWN: ${GEO_MOCK_B_DOWN:-false}
+    NOTIFICATION_MODE: ${NOTIFICATION_MODE:-console}
+    RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-20}
+    RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+    MAX_BODY_BYTES: ${MAX_BODY_BYTES:-32768}
+    JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
+    JOB_BACKOFF_SECONDS: ${JOB_BACKOFF_SECONDS:-5}
+    JOB_LEASE_SECONDS: ${JOB_LEASE_SECONDS:-60}
+    WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-1}
+    GEO_TIMEOUT_SECONDS: ${GEO_TIMEOUT_SECONDS:-1.5}
 
 services:
   db:
@@ -46,6 +59,23 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  demo:
+    <<: *app
+    command: ["python", "-m", "http.server", "5500", "--bind", "0.0.0.0", "--directory", "demo"]
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-5500}:5500"
+    depends_on:
+      api:
+        condition: service_healthy
 
   db_test:
     image: postgres:16-alpine

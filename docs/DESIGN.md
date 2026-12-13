@@ -1,67 +1,67 @@
-# Diseño: plataforma de widgets y captura de leads
+# Design: embeddable widgets and lead capture
 
-## Problema y alcance
+## Scope and explicit non-goal
 
-Un cliente configura un formulario, pega un script en su sitio y recibe leads en una
-plataforma que aísla sus datos de los de otros clientes. La primera entrega comprende
-el entorno, la persistencia, la autenticación y el CRUD privado de widgets.
+A customer configures a form, pastes one script into their website, and reviews the
+leads it captures. The implementation covers stages 1–6: protected capture, delivery,
+background processing and statistics. Building a visual form editor is an explicit
+non-goal. Everything runs locally without a domain, hosting account or CDN.
 
-No objetivo explícito: construir un editor visual de formularios. Tampoco se requiere
-hosting, dominio ni CDN real. Un único formulario configurable prueba el patrón.
+## Layers and interaction paths
 
-## Arquitectura y límites
+- **Administration:** JWT authentication, widget CRUD, embed snippets, lead queries
+  and statistics. Every private query scopes records by tenant and widget.
+- **Delivery:** the English v2 JavaScript bundle has a long immutable cache; the
+  minimal public configuration uses a short cache and ETag. The previous v1 bundle
+  remains frozen for existing snippets.
+- **Capture:** bounded bodies, credential-free CORS, dynamic field validation,
+  per-IP/widget rate limiting, a honeypot, idempotency and A/B geo enrichment.
+- **Worker:** a PostgreSQL outbox, SKIP LOCKED claims, recoverable leases, ownership
+  tokens, bounded retries with backoff, durable failure state and console alerts.
 
-HTTP y validación en `app/api` y `app/schemas.py`; reglas y transacciones en
-`app/services`; consultas en `app/repositories`; persistencia en `app/models.py`.
-PostgreSQL es la fuente de verdad y Alembic controla su esquema. El worker futuro
-leerá trabajos persistidos de la misma base, en un proceso independiente.
+HTTP routes and Pydantic models live in `app/api` and `app/schemas.py`, business logic
+in `app/services`, queries in `app/repositories`, and persistence in `app/models.py`.
+Alembic controls schema changes. The widget uses Shadow DOM and safe DOM APIs.
 
-El JWT contiene el ID del usuario y tiene firma, emisor, audiencia y vencimiento.
-La API carga al usuario activo y obtiene su tenant de PostgreSQL en cada solicitud.
-Todos los accesos privados a widgets filtran por ID y tenant. Un recurso ajeno produce
-la misma respuesta `404` que uno inexistente.
-
-## Modelo de datos
+## Data and integrity
 
 ```text
 Tenant 1 ---- N User
 Tenant 1 ---- N Widget 1 ---- N Submission 1 ---- N Job
+RateBucket: HMAC(IP + widget), window, counter and expiration
 ```
 
-- Tenant: UUID, nombre y slug único.
-- User: UUID, tenant, email normalizado único global, hash Argon2id y estado activo.
-- Widget: UUID privado, UUID público, tenant, tipo signup/contact, título, descripción,
-  botón, definición JSONB de campos, opciones de presentación y estado activo.
-- Submission: UUID, tenant, widget, datos JSONB, geo opcional, clave de idempotencia,
-  hash de solicitud y fecha. La clave es única por widget cuando está presente.
-- Job: UUID, tenant, submission, tipo, estado, intentos, máximo de intentos,
-  próxima ejecución, bloqueo y último error saneado. Un trabajo por envío y tipo.
+Tenant and User define ownership. Widget stores configuration and a public UUID.
+Submission stores submitted data, optional geo, an idempotency key and a request hash.
+Job stores status, attempts, availability, lease ownership, error type and alert time.
 
-Claves foráneas compuestas impiden asociar una submission a un widget de otro tenant,
-o un job a una submission ajena. Índices soportan listados por tenant/widget/fecha y
-la selección futura de trabajos por estado/fecha. Borrar un widget con leads se
-rechaza; se desactiva para conservar el historial.
+Composite foreign keys prevent cross-tenant relationships. Idempotency keys are
+unique per widget. Widgets that already have leads are deactivated rather than deleted.
 
-## Contratos de las tres rutas de interacción
+## Transactions and failure boundaries
 
-1. Administración, implementada: login JSON, `GET /api/auth/me` y CRUD en
-   `/api/widgets`. Bearer obligatorio; `201/200/204`, `401`, `404`, `409` y `422`.
-2. Entrega, planificada: snippet privado, JS público versionado y configuración
-   pública mínima por `public_id`; caché larga para JS y corta para configuración.
-3. Captura, planificada: `POST /public/widgets/{public_id}/submissions`; valida
-   configuración, tamaño y origen, filtra spam y tráfico, intenta geo A/B, guarda lead
-   y job atómicamente y devuelve `2xx`. Reintentos con la misma clave y contenido
-   reutilizan el resultado; contenido distinto con igual clave devuelve conflicto.
+The rate-limit charge commits before dynamic field validation. A transaction-level
+advisory lock serialises duplicate submissions. A shared row lock stabilises widget
+configuration while capture validates and stores the lead. Lead and job commit together.
 
-Flujo final: `snippet -> configuración -> renderizado -> envío -> controles -> geo
--> persistencia -> respuesta`; el worker procesa la notificación fuera de la solicitud.
-Si geo falla, se guarda sin ubicación. Si la notificación falla, se reintenta sin perder
-el lead. Estos comportamientos todavía no forman parte de la entrega de etapa 2.
+Geo requests have timeouts and response validation. If both providers fail, the lead
+is stored without geo. Notifications run outside the request transaction and are
+acknowledged using the current lease token. An expired worker cannot confirm a newer
+worker's claim.
 
-## Verificación y exclusiones de esta entrega
+Future external delivery has at-least-once semantics. The current transport writes
+console events without sending messages. Simulated geo is explicitly marked.
 
-Pruebas con PostgreSQL real: autenticación, CRUD, ataques entre tenants, validación,
-integridad referencial, seed repetible y migraciones reversibles. La suite usa una base
-exclusiva de pruebas. Pendientes: CORS, captura, protección de tráfico, geo, worker,
-script y dashboard. No se publicará ni se inicializará Git en esta entrega.
+## Language and demo data
 
+The demo page, active widget bundle, API messages, schema descriptions and seed copy
+are English. Migration 0003 translates recognised demo defaults while preserving IDs,
+leads and customer-authored widget copy. Proper names and historical submitted data
+retain their original values.
+
+## Verification
+
+Tests use real PostgreSQL in an isolated database. They cover CORS, oversized streamed
+bodies, spam, bursts and recovery, tenant isolation, concurrent idempotency, atomic
+rollback, provider failures, retries, expired leases and filtered statistics.
+The browser demo runs on a second origin to verify real cross-origin capture.

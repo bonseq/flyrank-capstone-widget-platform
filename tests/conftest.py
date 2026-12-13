@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 os.environ["JWT_SECRET"] = "test-only-signing-secret-with-more-than-thirty-two-bytes"
 
+from app.core.config import get_settings  # noqa: E402
 from app.database import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import seed_demo  # noqa: E402
@@ -20,14 +21,30 @@ PASSWORDS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def deterministic_settings(monkeypatch):
+    for name, value in {
+        "GEO_MODE": "mock",
+        "GEO_MOCK_A_DOWN": "false",
+        "GEO_MOCK_B_DOWN": "false",
+        "NOTIFICATION_MODE": "console",
+        "RATE_LIMIT_REQUESTS": "20",
+        "RATE_LIMIT_WINDOW_SECONDS": "60",
+    }.items():
+        monkeypatch.setenv(name, value)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture(scope="session")
 def engine():
     raw_url = os.environ.get("TEST_DATABASE_URL")
     if not raw_url:
-        pytest.fail("Definí TEST_DATABASE_URL o usá docker compose --profile test run --rm test")
+        pytest.fail("Set TEST_DATABASE_URL or use docker compose --profile test run --rm test")
     url = make_url(raw_url)
     if url.get_backend_name() != "postgresql" or not (url.database or "").endswith("_test"):
-        pytest.fail("Las pruebas requieren PostgreSQL y una base cuyo nombre termine en _test")
+        pytest.fail("Tests require PostgreSQL and a database name ending in _test")
     config = Config("alembic.ini")
     config.attributes["database_url"] = raw_url
     # Verify migration reversibility on the dedicated, disposable test database.

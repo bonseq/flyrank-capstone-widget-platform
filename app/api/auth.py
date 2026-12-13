@@ -6,7 +6,7 @@ from app.core.security import create_access_token, dummy_hash, verify_password
 from app.repositories.users import by_email
 from app.schemas import LoginRequest, TokenResponse, UserResponse
 
-router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
+router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
 @router.post("/login", response_model=TokenResponse)

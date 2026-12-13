@@ -1,15 +1,21 @@
 name: flyrank-capstone-widget-platform
-status: stages-1-and-2
-run: docker compose up --build -d api
+status: stages-1-through-6
+setup: python3 scripts/init_env.py
+run: docker compose up --build -d api worker demo
 seed: docker compose exec -T api python -m app.seed
 test: docker compose --profile test run --build --rm test
 base_url: http://localhost:8000
-setup: python3 scripts/init_env.py
+demo_url: http://localhost:5500
 endpoints:
   health: /health
   login: /api/auth/login
   current_user: /api/auth/me
   widgets: /api/widgets
+  snippet: /api/widgets/{id}/snippet
+  config: /public/widgets/{public_id}/config
+  submission: /public/widgets/{public_id}/submissions
+  dashboard: /api/widgets/{id}/submissions
+  stats: /api/widgets/{id}/stats
+  jobs: /api/widgets/{id}/jobs
+  script: /assets/widget.v2.js
   openapi: /openapi.json
-# Public config, submission, snippet and dashboard probes are not implemented yet.
-

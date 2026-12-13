@@ -1,14 +1,23 @@
+from html import escape
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response, status
 
 from app.api.dependencies import CurrentUser, SessionDep
+from app.core.config import get_settings
 from app.repositories.widgets import list_owned
 from app.schemas import WidgetCreate, WidgetPage, WidgetResponse, WidgetUpdate
 from app.services import widgets as service
 
 router = APIRouter(prefix="/api/widgets", tags=["Widgets"])
+
+
+@router.get("/{widget_id}/snippet")
+def snippet(widget_id: UUID, session: SessionDep, user: CurrentUser):
+    widget = service.get_owned(session, user.tenant_id, widget_id)
+    src = f"{get_settings().public_base_url}/assets/widget.v2.js?id={widget.public_id}"
+    return {"snippet": f'<script async src="{escape(src, quote=True)}"></script>'}
 
 
 @router.post("", response_model=WidgetResponse, status_code=status.HTTP_201_CREATED)

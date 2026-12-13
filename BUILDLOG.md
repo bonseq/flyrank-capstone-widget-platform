@@ -1,40 +1,102 @@
-# Registro de construcción y uso de IA
+# Build log and AI assistance record
 
-## 2026-12-13 - Etapas 1 y 2
+## 2026-12-13 — Stages 1 and 2
 
-Solicitud: construir con Python hasta persistencia, autenticación y CRUD aislado,
-en una carpeta nueva. El usuario inicializará el repositorio después. La planificación
-anterior se adaptó de Node.js a FastAPI por preferencia del usuario.
+The owner requested a Python implementation through persistence, authentication and
+tenant-isolated widget CRUD in a new folder. They planned to initialise Git later.
+The original Node.js plan was adapted to FastAPI at their request.
 
-La IA (Codex) redactó el diseño y el plan, implementó el backend, preparó Docker,
-generó y revisó la migración con Alembic y escribió pruebas de integración. También
-preparó los archivos de entrega y las instrucciones para reproducir el entorno.
-No se delegó trabajo a otros agentes. No hay llamadas a modelos de IA dentro del
-producto; el requisito de atribución de costes de inferencia no aplica por ahora.
+Codex drafted the design and plan, implemented the backend, prepared Docker, generated
+and reviewed the Alembic migration, and wrote PostgreSQL integration tests. It also
+prepared the required documentation and reproducible setup. No work was delegated.
 
-Decisiones que el autor debe poder explicar:
+Decisions the author should be able to explain:
 
-- Cargar el tenant desde el usuario autenticado, sin aceptarlo del cuerpo del widget.
-- Usar filtros de tenant y claves foráneas compuestas como defensas complementarias.
-- Responder 404 para recursos ajenos sin revelar su existencia.
-- Usar Argon2id para contraseñas y JWT con firma, vencimiento, emisor y audiencia.
-- Mantener leads al impedir la eliminación de widgets que ya los referencian.
-- Usar PostgreSQL real en pruebas y verificar migraciones reversibles.
-- Separar la estructura persistente de jobs de su futura ejecución por un worker.
+- Resolve the tenant from the authenticated user, never from a widget request body.
+- Combine tenant-scoped queries with composite foreign keys.
+- Return the same 404 for missing and foreign records.
+- Use Argon2id passwords and JWT signature, expiry, issuer and audience checks.
+- Preserve lead history by preventing deletion of widgets that contain leads.
+- Test with PostgreSQL and reversible migrations.
+- Separate durable job storage from its later worker implementation.
 
-Incidentes y correcciones:
+A power outage left the initial virtual environment incomplete. It was recreated,
+dependencies were reinstalled, and installation was verified by imports. Restricted
+database/Docker access was handled through the authorised tool flow. Ruff identified
+formatting/import issues, which were corrected.
 
-- El corte de luz dejó un entorno virtual incompleto. Se recreó y se reinstalaron las
-  dependencias; no se consideró un comando sin salida como prueba de instalación.
-- El entorno restringido bloqueó inicialmente la conexión local a PostgreSQL. Las
-  verificaciones se ejecutaron con acceso autorizado a Docker y a la base del proyecto.
-- Ruff detectó problemas de formato e imports en el primer borrador y la migración
-  autogenerada. Se aplicó formato y se volvió a comprobar.
-- La primera ejecución pasó 47 pruebas, con avisos sobre HTTPX deprecado y la caché
-  de pytest en una carpeta sin permiso de escritura. Se adoptó HTTPX2 según Starlette
-  y se desactivó la caché opcional de pytest para ejecutar como usuario sin privilegios.
+The first completed stage-2 suite passed 47 tests. An HTTPX deprecation warning was
+resolved by adopting HTTPX2, as supported by Starlette. Optional pytest caching was
+disabled so the container can run as a non-root user. The project was not initialised
+as a Git repository by Codex at that stage.
 
-El detalle verificable de resultados figura en EVIDENCE.md. Esta entrega no equivale
-a completar el capstone: las etapas 3 a 7 siguen pendientes. No se inicializó Git,
-no se publicaron archivos y no se modificó el proyecto task-api.
+## 2026-12-13 — Stages 3–6
 
+The owner moved the project into `flyrank_capstone_widget_platform.egg-info` and
+initialised Git. That location and their initial commit were preserved. No commits
+or publications were made by Codex.
+
+Codex implemented public capture, streamed-body limits, CORS, shared rate limiting,
+a honeypot and concurrent idempotency. It added real/simulated A/B geolocation,
+a persistent outbox worker with leases and ownership tokens, retries, failure alerts,
+and tenant-isolated dashboard endpoints.
+
+The JavaScript widget, second-origin demo, migration, configuration and documentation
+were added. The `frontend-design` skill informed the fictional property agency page.
+The integrated browser verified form rendering and submission using fictional data.
+
+Key corrections and checks:
+
+- Preserve the existing PostgreSQL volume and apply migration 0002.
+- Stabilise widget configuration during capture to avoid modification/deactivation races.
+- Roll back the lead if its outbox job cannot be inserted.
+- Verify concurrent identical requests using independent committed database connections.
+- The first expanded run passed 88 cases and failed one alert-logging check because
+  Alembic fileConfig disabled existing loggers. This was corrected with
+  `disable_existing_loggers=False`.
+- The resulting suite passed 94 tests. Ruff and Alembic consistency checks passed.
+- The service smoke test confirmed capture, replay, lead access and notification success.
+- The second-origin browser form showed its success message after submitting.
+
+Notifications are simulated and no external messages were sent. The product itself
+does not call AI models, so runtime AI cost tracking does not apply.
+
+## 2026-12-13 — English presentation and README
+
+The owner requested an English README and interface for an English-speaking audience,
+with a presentation similar to their supplied EcoSys Vitales README.
+
+Codex used that file as a visual reference: technology badges, an introductory
+illustration, capability and stack tables, a Mermaid architecture diagram, setup
+instructions, test coverage and explicit limitations. Only tools actually used by this
+project are listed; no CI or licence badge was invented.
+
+The active demo, widget messages, API documentation/errors, seed defaults, CLI output,
+configuration comments and supporting documents were translated. The Casa Sur brand,
+Córdoba place name and historical submitted data remain unchanged as proper names
+or stored user data.
+
+The immutable v1 widget bundle was preserved. English copy was published as v2, and
+new snippets and the demo now use its URL. Validation feedback is explicitly English,
+independent of the browser's native validation message language.
+
+Migration 0003 updates recognised demo defaults without resetting passwords, changing
+public/private IDs, replacing customer-authored copy or modifying historical leads.
+Three additional checks bring the suite to 97 passing tests, including migration
+preservation and English API/default behaviour.
+
+The running-service smoke test passed with English output. The browser showed
+“Please complete this field.” for an empty form and “Thank you. We have received your
+enquiry.” after submitting fictional presentation details.
+
+Browser screenshot export was attempted through the documented screenshot APIs but
+was unavailable in this session. The README therefore uses an original SVG of the
+capture flow, clearly described as an illustration. Its XML and relative links were
+checked. No screenshot was fabricated.
+
+## Review responsibilities
+
+The author should be able to explain per-IP/widget limiting, outbox transactions,
+idempotency locking, SKIP LOCKED, lease fencing, the at-least-once delivery window,
+and the migration's preservation rules. Stage 7 remains author review, clean-clone
+verification and portal submission.

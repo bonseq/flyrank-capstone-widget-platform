@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+<title id="title">FlyRank Widget Platform: from one script to a saved enquiry</title>
+<desc id="desc">A customer configures a form, embeds a versioned script, and receives protected lead capture with persistent background notifications.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#52798c" stroke-width="1.5"/></marker></defs>
+<rect width="1200" height="360" rx="16" fill="#e7eff4"/>
+<text x="50" y="65" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#17676b">FlyRank Widget Platform</text>
+<text x="50" y="110" font-family="Georgia,serif" font-size="34" fill="#12334a">One script. A complete lead-capture flow.</text>
+<g stroke="#52798c" stroke-width="2" marker-end="url(#arrow)"><path d="M290 211H330"/><path d="M570 211H610"/><path d="M850 211H890"/></g>
+<g font-family="Arial,sans-serif">
+<rect x="50" y="155" width="240" height="115" rx="8" fill="#fff" stroke="#b8cbd6"/>
+<text x="72" y="190" font-size="18" font-weight="700" fill="#12334a">Configure</text>
+<text x="72" y="220" font-size="15" fill="#263746">Customer-owned forms</text><text x="72" y="244" font-size="15" fill="#506b7b">Authenticated API</text>
+<rect x="330" y="155" width="240" height="115" rx="8" fill="#fff" stroke="#b8cbd6"/>
+<text x="352" y="190" font-size="18" font-weight="700" fill="#12334a">Embed</text>
+<text x="352" y="220" font-size="15" fill="#263746">One versioned script</text><text x="352" y="244" font-size="15" fill="#506b7b">Isolated Shadow DOM</text>
+<rect x="610" y="155" width="240" height="115" rx="8" fill="#fff" stroke="#b8cbd6"/>
+<text x="632" y="190" font-size="18" font-weight="700" fill="#12334a">Capture</text>
+<text x="632" y="220" font-size="15" fill="#263746">Validated, rate-limited</text><text x="632" y="244" font-size="15" fill="#506b7b">Spam and retry controls</text>
+<rect x="890" y="155" width="260" height="115" rx="8" fill="#12334a"/>
+<text x="912" y="190" font-size="18" font-weight="700" fill="#fff">Store and process</text>
+<text x="912" y="220" font-size="15" fill="#fff">Lead + transactional outbox</text><text x="912" y="244" font-size="15" fill="#c7dce5">Worker retries independently</text>
+<text x="50" y="315" font-size="15" fill="#506b7b">Python · FastAPI · PostgreSQL · JavaScript · Docker Compose</text>
+</g></svg>

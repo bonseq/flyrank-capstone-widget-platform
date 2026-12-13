@@ -57,7 +57,7 @@ class Widget(Base):
     kind: Mapped[str] = mapped_column(String(20))
     title: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(String(1000), default="")
-    button_text: Mapped[str] = mapped_column(String(60), default="Enviar")
+    button_text: Mapped[str] = mapped_column(String(60), default="Send")
     fields: Mapped[list[dict]] = mapped_column(json_type)
     display_options: Mapped[dict] = mapped_column(json_type)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
@@ -68,7 +68,7 @@ class Widget(Base):
 
 
 class Submission(Base):
-    """Persistence foundation; the public submission API belongs to stage 3."""
+    """Validated lead, scoped to its owning widget and tenant."""
 
     __tablename__ = "submissions"
     __table_args__ = (
@@ -94,7 +94,7 @@ class Submission(Base):
 
 
 class Job(Base):
-    """Schema only; dispatching, retries and alerts will be implemented in stage 4."""
+    """Transactional outbox with leases, bounded retries and durable failure status."""
 
     __tablename__ = "jobs"
     __table_args__ = (
@@ -110,6 +110,7 @@ class Job(Base):
         ),
         CheckConstraint("attempts >= 0 AND max_attempts > 0", name="ck_jobs_attempts"),
         Index("ix_jobs_status_available", "status", "available_at"),
+        Index("ix_jobs_status_locked", "status", "locked_at"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -123,5 +124,17 @@ class Job(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lock_token: Mapped[UUID | None] = mapped_column(nullable=True)
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RateBucket(Base):
+    __tablename__ = "rate_buckets"
+    __table_args__ = (Index("ix_rate_buckets_expires", "expires_at"),)
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window: Mapped[int] = mapped_column(Integer)
+    count: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

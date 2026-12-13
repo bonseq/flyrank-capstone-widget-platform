@@ -67,4 +67,4 @@ def test_database_enforces_widget_scoped_idempotency(session, demo):
 def test_health_checks_real_database(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "stage": 2}
+    assert response.json() == {"status": "ok", "stage": 6}

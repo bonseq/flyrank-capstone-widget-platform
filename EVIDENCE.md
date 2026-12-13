@@ -1,110 +1,148 @@
-# Evidencias - etapas 1 y 2
+# Verification evidence — stages 1–6
 
-Verificación local: 2026-12-13. Python 3.12, PostgreSQL 16 y Docker Compose.
-Los bloques siguientes corresponden a comandos ejecutados; no son resultados esperados.
-Se omiten logs de construcción y arranque que no aportan a la comprobación.
+Latest English-presentation verification: 2026-12-13, Python 3.12, PostgreSQL 16 and
+Docker Compose. These are recorded results from commands and browser checks, not
+expected outputs. The previous implementation had 94 tests; the current suite has 97.
 
-## Ejecución completa de la suite
+## PostgreSQL test suite
 
 ```text
 $ docker compose --profile test run --rm test
-...............................................                          [100%]
-47 passed in 6.10s
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 13.46s
 ```
 
-La imagen se construyó previamente con `docker compose build api`. Para reproducir
-desde el código fuente con reconstrucción: `docker compose --profile test run --build --rm test`.
+The image was built first with `docker compose build api`. To rebuild and run in one
+command: `docker compose --profile test run --build --rm test`.
 
-La fixture de sesión ejecuta upgrade, downgrade a base, upgrade y comprobación de
-consistencia de Alembic sobre `widget_platform_test`. Cada prueba revierte sus datos.
+The suite exclusively uses `widget_platform_test`, a disposable database. It applies,
+reverts and reapplies Alembic migrations and checks model/schema consistency.
+Concurrency checks use independent database connections and real commits.
 
-## Prueba contra la API en ejecución
+## Running-service smoke test
 
 ```text
+$ docker compose exec -T api python -m app.seed
+Seed complete: two tenants, two users and example widgets.
+Users: admin.a@example.com and admin.b@example.com
+Passwords: DEMO_PASSWORD_A and DEMO_PASSWORD_B in your local .env file.
+
 $ docker compose exec -T api python scripts/smoke.py
-health=200; sin token=401; login A/B=200; crear=201; consultar/editar=200
-acceso cruzado GET/PATCH/DELETE=404; eliminar=204; eliminado=404
-Smoke de etapa 2: OK
+health=200; no token=401; login A/B=200; create=201; read/update=200
+cross-tenant GET/PATCH/DELETE=404; delete=204; deleted=404
+Stage 2 smoke test: OK
+capture=2xx; replay=200; same lead; dashboard=200; total=2
+notification=succeeded; attempts=1
+Stages 3–6 smoke test: OK
 ```
 
-El smoke autentica dos clientes distintos, crea y modifica un widget, intenta
-operaciones desde el cliente ajeno y elimina únicamente su widget temporal.
-No imprime credenciales ni tokens.
+The existing integration widget retained its historical lead. The English smoke
+payload uses its own fixed idempotency key, so the first English run added one lead
+and the replay reused it. Repeating that run does not add another lead.
 
-## Migraciones y calidad
+## English interface and second-origin browser check
+
+The customer website was opened at `http://localhost:5500`. It loaded the English v2
+script and public configuration from `http://localhost:8000`.
+
+Observed page copy included:
+
+```text
+Casa Sur — Property in Córdoba
+A place for what comes next.
+Find your next home
+Name
+Email
+Send enquiry
+```
+
+Submitting an empty form displayed:
+
+```text
+Please complete this field.
+```
+
+Submitting fictional details (`English presentation test`,
+`presentation@example.com`) displayed:
+
+```text
+Thank you. We have received your enquiry.
+```
+
+This checks browser rendering and real cross-origin capture, alongside the automated
+CORS/preflight tests. Browser screenshot export was unavailable in this session.
+The README illustration is a repository-authored SVG of the capture flow, not a
+claimed screenshot of the application.
+
+## Schema, formatting and working tree
+
+The previous stage-6 checks returned:
 
 ```text
 $ docker compose exec -T api alembic check
 No new upgrade operations detected.
+```
 
-$ docker compose exec -T api ruff check .
+Latest source checks:
+
+```text
+$ .venv/bin/python -m ruff check .
 All checks passed!
 
-$ docker compose exec -T api ruff format --check .
-31 files already formatted
+$ .venv/bin/python -m ruff format --check .
+51 files already formatted
+
+$ git diff --check
+(no errors)
 ```
 
-La migración inicial `0001` crea las cinco tablas, claves foráneas, índices y
-restricciones. El esquema no se crea automáticamente con `metadata.create_all`.
+Migration 0003 also ran against the existing development database. It translated
+known demo defaults without replacing IDs, submitted data or customer-authored
+widget copy. The English migration test verifies those preservation rules.
 
-## Seed repetible y datos persistidos
+## Requirement-to-test mapping
 
-Se ejecutó dos veces consecutivas:
-
-```text
-$ docker compose exec -T api python -m app.seed
-Seed completo: dos clientes, dos usuarios y widgets de ejemplo.
-Usuarios: admin.a@example.com y admin.b@example.com
-Contraseñas: DEMO_PASSWORD_A y DEMO_PASSWORD_B en tu .env local.
-```
-
-Consulta posterior a las dos ejecuciones y al smoke:
-
-```text
-$ docker compose exec -T db psql -U widget_app -d widget_platform -c 'SELECT (SELECT count(*) FROM tenants) AS tenants, (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM widgets) AS widgets;'
- tenants | users | widgets
----------+-------+---------
-       2 |     2 |       2
-(1 row)
-```
-
-`test_new_session_reads_saved_widget` verifica lectura desde otra sesión ORM.
-`test_seed_is_repeatable_and_passwords_are_hashed` comprueba cantidades, hash Argon2id
-y que repetir el seed no restablece la contraseña existente.
-
-## Correspondencia con los requisitos del capstone
-
-| Requisito | Estado y evidencia |
+| Requirement | Evidence |
 |---|---|
-| CRUD autenticado; rechazo sin autenticación | Implementado: `test_private_endpoints_require_authentication`, `test_widget_crud_persists_and_deletes` y smoke. |
-| Aislamiento entre clientes de widgets y submissions | Widgets implementado: `test_tenant_cannot_read_update_delete_or_list_foreign_widget`. Submissions: integridad de DB verificada por `test_database_rejects_submission_assigned_to_wrong_tenant`; consultas privadas pendientes de etapa 6. |
-| Generar snippet por widget | Pendiente: etapa 5. |
-| Configuración pública mínima con caché | Pendiente: etapa 5. |
-| Bundle JavaScript versionado | Pendiente: etapa 5. |
-| Renderizar widget en otro origen | Pendiente: etapa 5. |
-| Captura con CORS y preflight | Pendiente: etapa 3. |
-| Validación de captura y cuerpos demasiado grandes | Pendiente: etapa 3. La configuración privada ya se valida en `test_invalid_widget_configuration_is_rejected` y `test_invalid_patch_is_rejected_without_changes`. |
-| Captura válida vinculada al widget y tenant | Tabla y FK compuesta implementadas; recepción HTTP pendiente de etapa 3. |
-| Rate limiting con 429 | Pendiente: etapa 3. |
-| Técnica antispam demostrable | Pendiente: etapa 3. |
-| Geo: A falla y B responde | Pendiente: etapa 4. |
-| Geo: ambos fallan y se guarda igual | Pendiente: etapa 4. |
-| Email/webhook fallido no impide guardar | Pendiente: etapa 4. Solo existe el esquema de jobs. |
-| README, arquitectura, ejecución y archivos requeridos | Presentes para el alcance actual; documentación del flujo público pendiente de sus implementaciones. |
+| Authenticated widget CRUD | `test_private_endpoints_require_authentication`, `test_widget_crud_persists_and_deletes` and the service smoke test. |
+| Tenant isolation | `test_tenant_cannot_read_update_delete_or_list_foreign_widget` and `test_other_tenant_cannot_access_lead_stats_jobs_or_snippet`. |
+| Embed snippet | `test_config_is_minimal_cached_and_conditional_and_script_versioned` checks the current v2 snippet. |
+| Minimal, cached public configuration | Same test checks omitted private data, max-age=30, ETag, 304 and changed configuration. |
+| Versioned JavaScript | Current v2 bundle returns immutable and max-age=31536000; legacy v1 remains available. |
+| Widget on a different origin | Browser check above, from port 5500 to port 8000. |
+| CORS and preflight | `test_cors_preflight_including_idempotency_header`; private routes omit public CORS headers. |
+| Invalid and oversized bodies | `test_invalid_submission_is_rejected_without_lead_or_job`, `test_malformed_and_oversized_payloads_have_json_errors_and_cors` and `test_chunked_body_limit_without_content_length`. |
+| Valid capture | `test_cross_origin_submission_is_persisted_with_one_job` and the running-service smoke test. |
+| Rate limiting | `test_rate_limit_ignores_spoofed_forwarded_ip_and_spares_other_widget`, `test_other_ip_can_submit_to_same_widget_after_abusive_ip_is_limited` and `test_fixed_window_rate_limit_recovers_after_window_expires`. |
+| Spam prevention | `test_honeypot_blocks_spam_without_storing_it`. |
+| Geo fallback | `test_geo_failure_degrades_without_losing_lead` and `test_real_providers_are_parsed_and_fallback_uses_fixed_urls`. |
+| Both providers failing | Same failure test, timeout tests and invalid-response cases. |
+| Notification failure preserves capture | `test_notification_failure_never_runs_on_request_path`, `test_failed_notification_retries_with_backoff_and_alerts_without_losing_lead` and `test_worker_processes_sender_error_outside_the_capture_transaction`. |
+| Required documentation | README, design, plan, manifest, evidence, build log and .env.example are present. |
 
-## Requisitos compartidos
+## Shared engineering requirements
 
-| Requisito | Estado y evidencia |
+| Requirement | Evidence |
 |---|---|
-| Arquitectura por capas | Implementada: rutas/esquemas, servicios, repositorios y modelos separados. |
-| Validación en la frontera | Implementada para administración: pruebas de configuración, PATCH y login; errores 422 JSON sin eco del password. Captura pendiente. |
-| Trabajo en segundo plano con reintentos y alerta | Pendiente: etapa 4. La tabla `jobs` no constituye un worker implementado. |
-| Persistencia, migraciones, índices y tenants | Implementados; pruebas de migraciones, integridad referencial y aislamiento. |
-| Idempotencia | Restricción por widget probada en `test_database_enforces_widget_scoped_idempotency`; protocolo HTTP y hash de contenido pendientes de etapa 3. |
-| Secretos fuera del código | `.env` generado, ignorado y excluido de la imagen; `.env.example` con marcadores seguros; contraseñas almacenadas como hashes. |
-| Costes de IA atribuidos si el producto usa IA | No aplica: el producto no llama a modelos de IA. Uso de asistencia documentado en BUILDLOG. |
+| Layered architecture | Separate HTTP/schemas, services, repositories, models and migrations. |
+| Boundary validation | Configuration, login, submission, date-range and pagination checks. |
+| Background processing | Independent worker with successful completion, retries, permanent alerts and crash recovery. |
+| Real persistence | PostgreSQL migrations, indexes and composite foreign keys. |
+| Idempotency | `test_idempotent_retry_reuses_lead_and_job_but_changed_data_conflicts` and `test_concurrent_same_key_creates_exactly_one_lead_and_job`. |
+| Atomic outbox | `test_outbox_constraint_failure_rolls_back_the_lead`. |
+| Concurrent workers | `test_worker_skips_a_row_locked_by_another_process` and `test_expired_lease_is_reclaimed_and_old_worker_cannot_acknowledge`. |
+| Secret handling | Ignored/excluded .env, Argon2id hashes and password-safe error/log handling. |
+| Runtime AI cost tracking | Not applicable: the product does not call AI models. Assistance is recorded in BUILDLOG. |
+| English presentation | `test_default_widget_copy_and_openapi_are_english`, `test_api_errors_shown_by_the_widget_are_english` and `test_english_demo_migration_preserves_ids_custom_copy_and_lead_history`. |
 
-Las seis pruebas de aceptación del capstone completo siguen pendientes porque
-dependen de la captura pública y de las etapas posteriores. No se presenta esta
-entrega parcial como el capstone terminado.
+## Evidence boundaries
 
+Local geo data is simulated and labelled accordingly. Real-provider parsers and
+failure paths are tested with deterministic HTTP transports, not live external calls.
+Notifications are local console events; no emails or external webhooks were sent.
+
+The six acceptance behaviours have corresponding checks: visible capture, clean
+4xx responses, 429 while legitimate traffic continues, geo fallback, notification
+failure and honeypot rejection. Stage 7 still requires author review, clean-clone
+verification and portal submission. No commits or publications were performed.

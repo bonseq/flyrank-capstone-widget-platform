@@ -7,9 +7,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
-from app.api import auth, widgets
+from app.api import auth, dashboard, public, widgets
 from app.api.dependencies import SessionDep
 from app.core.config import get_settings
+from app.core.middleware import BodyLimitMiddleware, PublicCORSMiddleware
 from app.services.widgets import WidgetHasSubmissions, WidgetNotFound
 
 
@@ -21,12 +22,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="FlyRank Widget Platform",
-    version="0.1.0",
-    description="Etapas 1 y 2: autenticación, persistencia y administración aislada de widgets.",
+    version="0.2.0",
+    description=(
+        "Stages 1–6: embeddable widgets, public lead capture, notifications and dashboard APIs."
+    ),
     lifespan=lifespan,
 )
 app.include_router(auth.router)
 app.include_router(widgets.router)
+app.include_router(public.router)
+app.include_router(dashboard.router)
+app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(PublicCORSMiddleware)
 
 
 def error_response(status: int, code: str, message: str, **kwargs):
@@ -38,7 +45,10 @@ def error_response(status: int, code: str, message: str, **kwargs):
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
     return error_response(
-        exc.status_code, f"http_{exc.status_code}", str(exc.detail), headers=exc.headers
+        exc.status_code,
+        f"http_{exc.status_code}",
+        str(exc.detail),
+        headers={"Cache-Control": "no-store", **(exc.headers or {})},
     )
 
 
@@ -50,7 +60,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
         content={
             "error": {
                 "code": "validation_error",
-                "message": "La solicitud contiene datos inválidos",
+                "message": "The request contains invalid data",
                 "details": [
                     {"location": list(e["loc"]), "message": e["msg"], "type": e["type"]}
                     for e in exc.errors()
@@ -62,20 +72,22 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(WidgetNotFound)
 async def widget_missing(request: Request, exc: WidgetNotFound):
-    return error_response(404, "widget_not_found", "Widget no encontrado")
+    return error_response(404, "widget_not_found", "Widget not found")
 
 
 @app.exception_handler(WidgetHasSubmissions)
 async def widget_in_use(request: Request, exc: WidgetHasSubmissions):
     return error_response(
-        409, "widget_has_submissions", "El widget tiene leads; desactivalo para conservarlos"
+        409,
+        "widget_has_submissions",
+        "This widget has leads. Deactivate it to preserve its history.",
     )
 
 
-@app.get("/health", tags=["Sistema"])
+@app.get("/health", tags=["System"])
 def health(session: SessionDep):
     try:
         session.execute(text("SELECT 1"))
     except SQLAlchemyError:
-        return error_response(503, "database_unavailable", "Base de datos no disponible")
-    return {"status": "ok", "stage": 2}
+        return error_response(503, "database_unavailable", "Database unavailable")
+    return {"status": "ok", "stage": 6}

@@ -8,6 +8,7 @@ from pydantic import (
     EmailStr,
     Field,
     StrictBool,
+    StrictStr,
     StringConstraints,
     field_validator,
     model_validator,
@@ -56,14 +57,14 @@ class FieldDefinition(InputModel):
     def nonblank_label(cls, value: str) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("La etiqueta no puede estar vacía")
+            raise ValueError("The field label must not be empty")
         return value
 
     @field_validator("name")
     @classmethod
     def reserved_names(cls, value: str) -> str:
         if value in {"honeypot", "idempotency_key"}:
-            raise ValueError("Nombre reservado para los controles del formulario")
+            raise ValueError("This name is reserved for form controls")
         return value
 
 
@@ -76,7 +77,7 @@ class WidgetCreate(InputModel):
     kind: Literal["signup", "contact"] = "signup"
     title: Title
     description: Description = ""
-    button_text: ButtonText = "Enviar"
+    button_text: ButtonText = "Send"
     fields: list[FieldDefinition] = Field(min_length=1, max_length=20)
     display_options: DisplayOptions = Field(default_factory=DisplayOptions)
     is_active: StrictBool = True
@@ -85,7 +86,7 @@ class WidgetCreate(InputModel):
     @classmethod
     def unique_fields(cls, value: list[FieldDefinition]) -> list[FieldDefinition]:
         if len({field.name for field in value}) != len(value):
-            raise ValueError("Los nombres de los campos deben ser únicos")
+            raise ValueError("Field names must be unique")
         return value
 
 
@@ -102,7 +103,7 @@ class WidgetUpdate(InputModel):
     @classmethod
     def nonempty_nonnull_patch(cls, value):
         if isinstance(value, dict) and (not value or any(v is None for v in value.values())):
-            raise ValueError("Enviá al menos una propiedad; no se permiten valores null")
+            raise ValueError("Provide at least one property. Null values are not allowed.")
         return value
 
     @field_validator("fields")
@@ -132,3 +133,42 @@ class WidgetPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class SubmissionInput(InputModel):
+    data: dict[str, StrictStr] = Field(max_length=20)
+    honeypot: str = Field(default="", strict=True, max_length=200)
+
+
+class SubmissionAccepted(BaseModel):
+    id: UUID
+    status: Literal["accepted"] = "accepted"
+    replayed: bool
+
+
+class SubmissionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    widget_id: UUID
+    data: dict
+    geo: dict | None
+    created_at: datetime
+
+
+class SubmissionPage(BaseModel):
+    items: list[SubmissionResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class JobResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    submission_id: UUID
+    status: str
+    attempts: int
+    max_attempts: int
+    last_error: str | None
+    available_at: datetime
+    alerted_at: datetime | None

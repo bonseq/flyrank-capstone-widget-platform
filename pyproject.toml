@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flyrank-capstone-widget-platform"
-version = "0.1.0"
-description = "Plataforma de widgets: etapas 1 y 2 del capstone de FlyRank"
+version = "0.2.0"
+description = "Embeddable widgets, lead capture and fault-tolerant background processing"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115,<1",
@@ -17,13 +17,17 @@ dependencies = [
   "email-validator>=2.2,<3",
   "pwdlib[argon2]>=0.2,<1",
   "PyJWT>=2.10,<3",
+  "httpx2>=2,<3",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<10", "httpx2>=2,<3", "ruff>=0.11,<1"]
+dev = ["pytest>=8.3,<10", "ruff>=0.11,<1"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["static/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
