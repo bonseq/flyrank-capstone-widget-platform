@@ -1,0 +1,78 @@
+name: flyrank-widget-platform
+
+x-app: &app
+  image: flyrank-widget-platform:local
+  build: .
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-widget_app}:${POSTGRES_PASSWORD:?Run python3 scripts/init_env.py}@db:5432/${POSTGRES_DB:-widget_platform}
+    JWT_SECRET: ${JWT_SECRET:?Run python3 scripts/init_env.py}
+    ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
+    DEMO_PASSWORD_A: ${DEMO_PASSWORD_A:?Run python3 scripts/init_env.py}
+    DEMO_PASSWORD_B: ${DEMO_PASSWORD_B:?Run python3 scripts/init_env.py}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-widget_app}
+      POSTGRES_DB: ${POSTGRES_DB:-widget_platform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python3 scripts/init_env.py}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  db_test:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: widget_test
+      POSTGRES_DB: widget_platform_test
+      POSTGRES_PASSWORD: local-test-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U widget_test -d widget_platform_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  test:
+    <<: *app
+    profiles: ["test"]
+    environment:
+      <<: *app-env
+      TEST_DATABASE_URL: postgresql+psycopg://widget_test:local-test-only@db_test:5432/widget_platform_test
+    command: ["pytest", "-q"]
+    depends_on:
+      db_test:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+
