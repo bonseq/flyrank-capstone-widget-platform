@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "title": "From an embedded form to a saved lead",
+  "intro": "Follow a visitor’s enquiry through capture, storage and the owner’s dashboard.",
+  "outro": "The visitor receives confirmation after storage. The worker processes the notification independently.",
+  "scenes": [
+    {
+      "title": "Load and submit the form",
+      "points": [
+        {
+          "anchor": "widget",
+          "title": "Load the widget on the customer site",
+          "caption": "One script tag loads the form.",
+          "text": "The versioned script fetches the widget configuration from the API and renders the form on the customer’s page."
+        },
+        {
+          "anchor": "public",
+          "via": "browser-http",
+          "title": "Validate the public request",
+          "caption": "The visitor sends the enquiry with an idempotency key.",
+          "text": "FastAPI checks request size, applies a shared limit, rejects the honeypot and validates fields against the widget. A matching retry returns the existing lead."
+        }
+      ]
+    },
+    {
+      "title": "Store the lead and its job",
+      "points": [
+        {
+          "anchor": "geo",
+          "via": "lookup",
+          "title": "Look up a new lead’s location",
+          "caption": "Provider B takes over if provider A fails.",
+          "text": "Local mode simulates the providers. If neither provider supplies valid data, capture continues without location."
+        },
+        {
+          "anchor": "database",
+          "via": "capture-store",
+          "title": "Commit both records",
+          "caption": "PostgreSQL saves the lead and notification job together.",
+          "text": "The API returns success once the transaction commits. If the job cannot be stored, the lead is rolled back with it."
+        },
+        {
+          "anchor": "worker",
+          "via": "poll",
+          "title": "Process the job separately",
+          "caption": "The worker claims available jobs from PostgreSQL.",
+          "text": "The worker can recover an expired lease, retry a failed notification and record a final alert. The demo uses a console notification."
+        }
+      ]
+    },
+    {
+      "title": "Read the lead as its owner",
+      "points": [
+        {
+          "anchor": "private",
+          "via": [
+            "owner-http",
+            "tenant-reads"
+          ],
+          "title": "Apply the tenant boundary",
+          "caption": "The owner can read their own leads, statistics and jobs.",
+          "text": "The JWT identifies an active user. The API loads the user’s tenant and scopes every private widget or lead query to it."
+        }
+      ]
+    }
+  ]
+}

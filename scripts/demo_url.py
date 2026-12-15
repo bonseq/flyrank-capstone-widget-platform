@@ -6,6 +6,7 @@ from app.core.config import get_settings
 from app.database import new_session
 from app.models import Tenant, Widget
 
+settings = get_settings()
 with new_session() as session:
     widget = session.scalar(
         select(Widget)
@@ -17,11 +18,11 @@ with new_session() as session:
     if widget is None:
         raise SystemExit("Run python -m app.seed first; the demo widget must be active.")
     print(
-        "http://localhost:5500/?"
+        f"http://localhost:{settings.demo_port}/?"
         + urlencode(
             {
                 "widget": str(widget.public_id),
-                "api": get_settings().public_base_url,
+                "api": settings.public_base_url,
             }
         )
     )

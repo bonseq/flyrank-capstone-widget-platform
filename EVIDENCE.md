@@ -1,6 +1,6 @@
 # Verification evidence — stages 1–6
 
-Latest English-presentation verification: 2026-12-13, Python 3.12, PostgreSQL 16 and
+English-presentation verification: 2026-12-13, Python 3.12, PostgreSQL 16 and
 Docker Compose. These are recorded results from commands and browser checks, not
 expected outputs. The previous implementation had 94 tests; the current suite has 97.
 
@@ -144,5 +144,53 @@ Notifications are local console events; no emails or external webhooks were sent
 
 The six acceptance behaviours have corresponding checks: visible capture, clean
 4xx responses, 429 while legitimate traffic continues, geo fallback, notification
-failure and honeypot rejection. Stage 7 still requires author review, clean-clone
-verification and portal submission. No commits or publications were performed.
+failure and honeypot rejection.
+
+## Stage 7 clean-clone verification
+
+On 2026-12-13 the public repository was cloned without credentials. The checkout had
+no local environment file. A separate Compose project booted PostgreSQL on a fresh
+volume, applied migrations and started the API, worker and demo. The development
+services and volume were kept separate.
+
+```text
+f6e2a7f29c62dcece58d7597f65025c807645d61
+97 passed in 14.60s
+7 passed, 90 deselected in 1.76s
+0003 (head)
+No new upgrade operations detected.
+All checks passed!
+51 files already formatted
+```
+
+The seven focused cases cover the six acceptance probes. Location fallback uses two
+cases for provider B succeeding and both providers failing.
+
+| Probe | Passing check |
+|---|---|
+| Cross-origin capture persists a lead | `test_cross_origin_submission_is_persisted_with_one_job` and the running dashboard smoke check. |
+| Malformed and oversized input returns JSON 4xx | `test_malformed_and_oversized_payloads_have_json_errors_and_cors`. |
+| Throttling allows another visitor | `test_other_ip_can_submit_to_same_widget_after_abusive_ip_is_limited`. |
+| Provider fallback preserves capture | Both cases of `test_geo_failure_degrades_without_losing_lead`. |
+| Notification failure preserves the lead | `test_failed_notification_retries_with_backoff_and_alerts_without_losing_lead`. |
+| Honeypot prevents storage | `test_honeypot_blocks_spam_without_storing_it`. |
+
+The clean run exposed a hard-coded demo port in the link helper and smoke script.
+After applying the fix to the clean checkout, a second fresh Compose project used
+demo port 15500 and API port 18000. The generated demo link responded, and the smoke
+test exercised the configured origin against the running API.
+
+```text
+CORS preflight=200; public response allows the demo origin
+capture=2xx; replay=200; same lead; dashboard=200; total=1
+notification=succeeded; attempts=1
+Stages 3–6 smoke test: OK
+<title>Casa Sur | Find your next home
+97 passed in 14.19s
+All checks passed!
+51 files already formatted
+```
+
+The Archify architecture passed structural, source-reference and automated Chromium
+checks. The [reviewer guide](docs/REVIEW.md) links to the walkthrough and lists the
+portal handoff.

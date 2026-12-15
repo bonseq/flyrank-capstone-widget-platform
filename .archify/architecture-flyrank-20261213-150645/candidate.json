@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  },
+  "meta": {
+    "title": "FlyRank Widget Platform",
+    "locale": "en",
+    "output": ".archify/architecture-flyrank-20261213-150645/flyrank.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/bonseq/flyrank-capstone-widget-platform.git",
+      "revision": "f6e2a7f29c62dcece58d7597f65025c807645d61"
+    }
+  },
+  "components": [
+    {
+      "id": "widget",
+      "type": "frontend",
+      "label": "Embedded form",
+      "sublabel": "Browser · customer site :5500",
+      "explanation": "The demo inserts the versioned script. The widget fetches public configuration, renders inside Shadow DOM and posts JSON with an idempotency key. It shows confirmation when the API accepts the lead.",
+      "sources": [
+        {
+          "path": "demo/demo.js",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "app/static/widget.v2.js",
+          "line": 16,
+          "end_line": 37
+        },
+        {
+          "path": "app/static/widget.v2.js",
+          "line": 122,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "public",
+      "type": "backend",
+      "label": "Public widget API",
+      "sublabel": "FastAPI :8000",
+      "explanation": "Serves the immutable script and short-lived configuration. Public submissions pass body-size checks, a shared per-IP/widget limit, the honeypot and dynamic field validation. A matching retry returns the existing lead. A conflicting key returns 409.",
+      "sources": [
+        {
+          "path": "app/api/public.py",
+          "line": 45,
+          "end_line": 88
+        },
+        {
+          "path": "app/core/middleware.py",
+          "line": 28,
+          "end_line": 45
+        },
+        {
+          "path": "app/services/submissions.py",
+          "line": 56,
+          "end_line": 85
+        }
+      ]
+    },
+    {
+      "id": "geo",
+      "type": "backend",
+      "label": "Location lookup",
+      "sublabel": "Provider A, then B",
+      "explanation": "New leads attempt enrichment with provider A and use B if A fails. Development uses simulated providers by default. Real mode queries public IPs only. Capture continues with an empty location if neither provider answers.",
+      "sources": [
+        {
+          "path": "app/services/submissions.py",
+          "line": 86,
+          "end_line": 95
+        },
+        {
+          "path": "app/services/geo.py",
+          "line": 18,
+          "end_line": 54
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "Leads, jobs and rate buckets",
+      "explanation": "The capture transaction stores the lead and its notification job together. PostgreSQL also stores rate counters shared by API processes. Composite foreign keys enforce consistent tenant ownership.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 26,
+          "end_line": 36
+        },
+        {
+          "path": "app/models.py",
+          "line": 70,
+          "end_line": 113
+        },
+        {
+          "path": "app/services/rate_limit.py",
+          "line": 16,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Notification worker",
+      "sublabel": "Separate Compose process",
+      "explanation": "The worker claims available jobs or expired leases using SKIP LOCKED. It acknowledges only its own lease, retries failures with backoff and can record a final failure alert. Successful demo notifications are written to the console.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 63,
+          "end_line": 69
+        },
+        {
+          "path": "app/services/jobs.py",
+          "line": 22,
+          "end_line": 62
+        },
+        {
+          "path": "app/services/jobs.py",
+          "line": 65,
+          "end_line": 114
+        }
+      ]
+    },
+    {
+      "id": "owner",
+      "type": "external",
+      "label": "Widget owner",
+      "sublabel": "Authenticated tenant",
+      "explanation": "The owner signs in with a demo or configured account, creates a widget, copies its snippet and reads their leads and statistics in the API.",
+      "sources": [
+        {
+          "path": "app/api/auth.py",
+          "line": 9,
+          "end_line": 26
+        },
+        {
+          "path": "app/api/widgets.py",
+          "line": 13,
+          "end_line": 36
+        }
+      ]
+    },
+    {
+      "id": "private",
+      "type": "backend",
+      "label": "Owner API",
+      "sublabel": "JWT and tenant filters",
+      "explanation": "The API loads the active user from the database and uses their tenant to scope widgets, lead details, statistics and jobs.",
+      "sources": [
+        {
+          "path": "app/api/dependencies.py",
+          "line": 24,
+          "end_line": 40
+        },
+        {
+          "path": "app/api/dashboard.py",
+          "line": 30,
+          "end_line": 72
+        },
+        {
+          "path": "app/api/dashboard.py",
+          "line": 75,
+          "end_line": 100
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "browser-http",
+      "from": "widget",
+      "to": "public",
+      "label": "Load form / submit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "lookup",
+      "from": "public",
+      "to": "geo",
+      "label": "Enrich new lead"
+    },
+    {
+      "id": "capture-store",
+      "from": "public",
+      "to": "database",
+      "label": "Commit lead + job",
+      "variant": "emphasis"
+    },
+    {
+      "id": "poll",
+      "from": "worker",
+      "to": "database",
+      "label": "Claim / update job",
+      "variant": "dashed"
+    },
+    {
+      "id": "owner-http",
+      "from": "owner",
+      "to": "private",
+      "label": "Bearer JWT",
+      "variant": "security"
+    },
+    {
+      "id": "tenant-reads",
+      "from": "private",
+      "to": "database",
+      "label": "Tenant-scoped SQL"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Public capture",
+      "items": [
+        "The customer page calls the API from a separate origin. CORS permits the widget requests without credentials.",
+        "An accepted new lead returns 201 after commit. An identical retry returns 200 with the same ID."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Failure handling",
+      "items": [
+        "If both location providers fail, the lead is stored without location.",
+        "The worker processes the stored job separately. Exhausted attempts leave a persisted failure and a console alert."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Customer access",
+      "items": [
+        "The current user’s tenant controls private reads. The public widget ID only exposes renderable configuration and submission."
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ from dotenv import dotenv_values
 def main():
     environment = {**dotenv_values(".env"), **os.environ}
     base_url = environment.get("SMOKE_BASE_URL", "http://localhost:8000")
+    demo_origin = f"http://localhost:{environment.get('DEMO_PORT', '5500')}"
     with httpx.Client(base_url=base_url, timeout=10) as client:
         health = client.get("/health")
         assert health.status_code == 200, health.status_code
@@ -80,13 +81,24 @@ def main():
             assert created.status_code == 201
             widget = created.json()
         path = "/public/widgets/" + widget["public_id"] + "/submissions"
+        preflight = client.options(
+            path,
+            headers={
+                "Origin": demo_origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Content-Type, Idempotency-Key",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == "*"
         public_headers = {
-            "Origin": "http://localhost:5500",
+            "Origin": demo_origin,
             "Idempotency-Key": "smoke-stage-6-english-v2",
         }
         payload = {"data": {"name": "Integration smoke test", "email": "smoke@example.com"}}
         accepted = client.post(path, headers=public_headers, json=payload)
         assert accepted.status_code in {200, 201}
+        assert accepted.headers["access-control-allow-origin"] == "*"
         replay = client.post(path, headers=public_headers, json=payload)
         assert replay.status_code == 200
         assert replay.json()["id"] == accepted.json()["id"]
@@ -101,6 +113,9 @@ def main():
             if job["status"] in {"succeeded", "failed"}:
                 break
             time.sleep(0.25)
+        if environment.get("NOTIFICATION_MODE", "console") == "console":
+            assert job["status"] == "succeeded", f"Unexpected notification state: {job['status']}"
+        print("CORS preflight=200; public response allows the demo origin")
         print("capture=2xx; replay=200; same lead; dashboard=200; total=" + str(stats["total"]))
         print("notification=" + job["status"] + "; attempts=" + str(job["attempts"]))
         demo = next(
@@ -108,7 +123,7 @@ def main():
             widget,
         )
         print(
-            "Demo: http://localhost:5500/?"
+            f"Demo: {demo_origin}/?"
             + urlencode(
                 {"widget": demo["public_id"], "api": environment.get("PUBLIC_BASE_URL", base_url)}
             )

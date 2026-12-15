@@ -1,7 +1,7 @@
 # Build plan and current status
 
 The initial estimate of 35–46 hours is indicative, not a record of time spent.
-**Stages 1–6 are implemented. Stage 7 remains the final review and submission.**
+**Stages 1–6 are implemented. The technical review for Stage 7 is complete.**
 
 ## 1. Design and environment — implemented
 
@@ -50,14 +50,15 @@ The initial estimate of 35–46 hours is indicative, not a record of time spent.
 - [x] Private job, attempt and alert inspection.
 - [x] Tenant isolation throughout the dashboard API.
 
-## 7. Review and submission — pending
+## 7. Review and submission
 
 - [x] Extend tests and documentation during implementation.
 - [x] Update the manifest and requirement evidence.
 - [x] Prepare the English-language presentation README and interface.
-- [ ] Author review: be ready to explain the implementation decisions.
-- [ ] Review the public repository and commit history.
-- [ ] Perform final capstone verification from a clean clone.
+- [x] Prepare an English walkthrough for the author and reviewer.
+- [x] Verify the public repository, revision and tracked configuration.
+- [x] Run the full suite and acceptance checks from a clean public clone.
+- [ ] Publish the Stage 7 documentation and architecture artifacts.
 - [ ] Submit the repository link through the portal.
 
 WebSockets, targeting and double opt-in remain stretch goals after this review.

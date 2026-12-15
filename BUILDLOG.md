@@ -98,5 +98,18 @@ checked. No screenshot was fabricated.
 
 The author should be able to explain per-IP/widget limiting, outbox transactions,
 idempotency locking, SKIP LOCKED, lease fencing, the at-least-once delivery window,
-and the migration's preservation rules. Stage 7 remains author review, clean-clone
-verification and portal submission.
+and the migration's preservation rules.
+
+## 2026-12-13 — Stage 7 review and architecture
+
+Codex cloned the public revision without credentials and started a separate Compose
+project on a fresh database. The clean checkout passed the 97-test suite and seven
+focused cases covering all six acceptance probes. The review found hard-coded ports
+in the demo-link helper and smoke script. Both now use the configured demo port.
+The smoke script also checks preflight and requires successful background processing
+in the default console mode. The updated checkout passed a second isolated run.
+
+The English reviewer guide and Archify walkthrough were prepared for the public
+repository. The diagram cites the verified revision and shows the browser, API,
+database, location lookup, worker and private tenant boundary. The SVG in the README
+provides a static view. Publication and portal submission are still pending.

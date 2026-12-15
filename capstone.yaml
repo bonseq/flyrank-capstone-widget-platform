@@ -1,7 +1,7 @@
 name: flyrank-capstone-widget-platform
-status: stages-1-through-6
+status: acceptance-verified
 setup: python3 scripts/init_env.py
-run: docker compose up --build -d api worker demo
+run: docker compose up --build -d --wait api worker demo
 seed: docker compose exec -T api python -m app.seed
 test: docker compose --profile test run --build --rm test
 base_url: http://localhost:8000

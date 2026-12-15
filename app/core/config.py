@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = "flyrank-widget-platform"
     jwt_audience: str = "widget-admin"
     public_base_url: str = "http://localhost:8000"
+    demo_port: int = Field(default=5500, ge=1, le=65535)
     max_body_bytes: int = Field(default=32768, ge=1024, le=1048576)
     rate_limit_requests: int = Field(default=20, ge=1, le=10000)
     rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)

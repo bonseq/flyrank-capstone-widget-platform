@@ -16,7 +16,7 @@
 
 A platform that lets customers create a form, embed it on another website with **one script tag**, and collect leads through a protected public API. Every accepted enquiry is validated, enriched where possible, stored, and made available to its owner through tenant-isolated dashboard endpoints.
 
-Built for the **FlyRank Backend Track capstone**. Stages **1–6 are implemented**: widget management, public capture, abuse protection, provider fallback, background notifications, embeddable delivery and reporting.
+Built for the **FlyRank Backend Track capstone**. The implementation and final technical review cover widget management, public capture, abuse protection, provider fallback, background notifications, embeddable delivery and reporting. The public repository passed verification from a clean clone.
 
 > **Local demonstration.** Casa Sur is a fictional property agency. Demo contact details are invented, location data is simulated by default, and notifications are written to the console rather than sent to real recipients.
 
@@ -73,21 +73,9 @@ No JavaScript framework, external queue or real CDN is required. PostgreSQL prov
 
 One Python image is reused for the API, worker, migrations and demo server. PostgreSQL is a separate service, and the customer website runs on a different origin to exercise real browser CORS behaviour.
 
-```mermaid
-flowchart LR
-    V["Visitor<br/>customer website :5500"] --> W["Versioned JavaScript widget<br/>Shadow DOM"]
-    W --> C["Public configuration<br/>short cache + ETag"]
-    W -- "JSON + idempotency key" --> API
-    O["Widget owner"] -- "Bearer JWT" --> PRIVATE["Private API<br/>widgets, leads, statistics"]
-    subgraph APP["FastAPI :8000"]
-        API["Public submission API"] --> CHECK["Validation, rate limit<br/>honeypot, idempotency"]
-        CHECK --> GEO["Geolocation A → B<br/>continue without geo on failure"]
-    end
-    GEO --> DB[("PostgreSQL 16<br/>lead + job, one transaction")]
-    PRIVATE --> DB
-    DB --> WORKER["Worker<br/>leases, retries, final alert"]
-    WORKER --> LOG["Local notification log"]
-```
+![FlyRank architecture showing the widget API, PostgreSQL, the worker and tenant-scoped reads](docs/assets/flyrank-architecture.svg)
+
+[Download the interactive Archify walkthrough](.archify/architecture-flyrank-20261213-150645/flyrank-walkthrough.html) and open it in a browser to follow the flow and inspect the linked source.
 
 The code separates **HTTP and validation**, **business rules**, **queries**, and **persistence**. The authenticated user's tenant is loaded from PostgreSQL; a tenant ID supplied by a visitor never determines record ownership.
 
@@ -104,7 +92,7 @@ You need **Docker with Compose** and **Python 3**. Run these commands from the d
 python3 scripts/init_env.py
 
 # Start PostgreSQL, apply migrations, and start the API, worker and demo.
-docker compose up --build -d api worker demo
+docker compose up --build -d --wait api worker demo
 
 # Create the two demo customers, users and example widgets.
 docker compose exec api python -m app.seed
@@ -336,7 +324,7 @@ All settings are listed in [.env.example](.env.example). Generated local secrets
 | `JOB_MAX_ATTEMPTS`, `JOB_BACKOFF_SECONDS` | Retry limit and initial backoff. | `3`, `5`. |
 | `JOB_LEASE_SECONDS`, `WORKER_POLL_SECONDS` | Lease recovery and idle polling. | `60`, `1`. |
 
-When changing `API_PORT`, update `PUBLIC_BASE_URL` too. When changing `POSTGRES_PORT`, update `DATABASE_URL` for Python development. The demo-link helper assumes port 5500; adjust its printed URL if you change `DEMO_PORT`.
+When changing `API_PORT`, update `PUBLIC_BASE_URL` too. When changing `POSTGRES_PORT`, update `DATABASE_URL` for Python development. The demo-link helper and smoke test read `DEMO_PORT`.
 
 ## Scope and limitations
 
@@ -347,7 +335,7 @@ When changing `API_PORT`, update `PUBLIC_BASE_URL` too. When changing `POSTGRES_
 - A honeypot blocks basic spam; it is not comprehensive bot detection.
 - Proxy headers are disabled. A deployment behind a real proxy needs an explicit trusted-proxy configuration.
 - Public account registration, password recovery, refresh tokens, CAPTCHA, a CDN and public deployment are outside the current implementation.
-- Stage 7 remains the final author review, clean-clone verification and portal submission.
+- The technical review and clean-clone verification are complete. See the [reviewer guide](docs/REVIEW.md) for the demo and portal submission details.
 
 ## Supporting documents
 
@@ -356,6 +344,7 @@ When changing `API_PORT`, update `PUBLIC_BASE_URL` too. When changing `POSTGRES_
 | [Design](docs/DESIGN.md) | Architecture, data boundaries and transaction decisions. |
 | [Build plan](docs/PLAN.md) | Completed stages and remaining submission work. |
 | [Evidence](EVIDENCE.md) | Reproducible checks and requirement-to-test mapping. |
+| [Reviewer guide](docs/REVIEW.md) | Verified revision, demo route and submission details. |
 | [Build log](BUILDLOG.md) | AI assistance, implementation decisions and corrections. |
 | [Manifest](capstone.yaml) | Run, seed, test and probe entry points. |
 | [Visual design](docs/WIDGET_DESIGN.md) | Demo identity, layout and accessibility choices. |
